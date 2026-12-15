@@ -24,6 +24,7 @@ let items = [];
 let rendered = [];
 let history = [];
 let loading = false;
+let uploading = false;
 let error = null;
 let filter = '';
 let requestSeq = 0;
@@ -40,6 +41,7 @@ function cacheDom() {
   dom.subtitle = $('#files-subtitle');
   dom.up = $('#files-up');
   dom.refresh = $('#files-refresh');
+  dom.upload = $('#files-upload');
   dom.back = $('#files-back');
   dom.settings = $('#files-settings');
   dom.search = $('#files-search');
@@ -209,6 +211,8 @@ function rowHtml(entry, index) {
 }
 
 function renderList() {
+  dom.upload.disabled = uploading || loading || Boolean(error) || currentPath === '/';
+  dom.upload.title = currentPath === '/' ? '请先打开课件文件夹' : '';
   if (!dom.list) return;
   const needle = filter.trim().toLowerCase();
   const filtered = needle
@@ -384,7 +388,37 @@ async function downloadItem(item, row) {
   }
 }
 
+async function uploadFiles() {
+  const target = currentPath;
+  uploading = true;
+  dom.upload.disabled = true;
+  dom.upload.textContent = '正在上传…';
+  try {
+    const result = await api.nasUpload(target);
+    if (result.canceled) return;
+    if (result.uploaded && pageOpen && currentPath === target && !loading) {
+      await loadPath(target, { pushHistory: false });
+    }
+    if (result.ok) {
+      toast({ type: 'success', message: '已上传 ' + result.uploaded + ' 个文件' });
+    } else {
+      const failure = result.failed?.[0];
+      const message = failure
+        ? '已上传 ' + result.uploaded + ' 个，失败 ' + result.failed.length + ' 个。' + failure.name + '：' + failure.message
+        : result.message || '上传失败';
+      toast({ type: 'error', message, duration: 6800 });
+    }
+  } catch (err) {
+    toast({ type: 'error', message: '上传失败：' + err.message });
+  } finally {
+    uploading = false;
+    dom.upload.textContent = '上传文件';
+    dom.upload.disabled = loading || Boolean(error) || currentPath === '/';
+  }
+}
+
 function bind() {
+  dom.upload.addEventListener('click', uploadFiles);
   if (dom.back) dom.back.addEventListener('click', () => closeFilesPage());
   if (dom.refresh) dom.refresh.addEventListener('click', () => loadPath(currentPath, { pushHistory: false }));
   if (dom.up) dom.up.addEventListener('click', () => {

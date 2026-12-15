@@ -307,6 +307,7 @@ input[type="range"]::-webkit-slider-thumb:hover {
   letter-spacing: 0.06em;
 }
 .field input,
+.field textarea,
 .field select {
   width: 100%;
   height: 46px;
@@ -320,17 +321,20 @@ input[type="range"]::-webkit-slider-thumb:hover {
   transition: border-color 0.25s, background 0.25s, box-shadow 0.25s;
 }
 [data-theme="light"] .field input,
+[data-theme="light"] .field textarea,
 [data-theme="light"] .field select {
   background: rgba(255, 255, 255, 0.66);
   border-color: rgba(255, 255, 255, 0.8);
 }
 .field input:focus,
+.field textarea:focus,
 .field select:focus {
   border-color: rgba(var(--accent-rgb), 0.55);
   background: rgba(255, 255, 255, 0.08);
   box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.10);
 }
 [data-theme="light"] .field input:focus,
+[data-theme="light"] .field textarea:focus,
 [data-theme="light"] .field select:focus {
   background: #fff;
 }
@@ -637,4 +641,22 @@ input[type="range"]::-webkit-slider-thumb:hover {
    窗口较窄时保持单行完整显示 */
 .setting-row.column .setting-label span {
   white-space: nowrap;
+}
+
+.field textarea {
+  height: auto;
+  min-height: 60px;
+  padding-block: 10px;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.field input[type="file"] {
+  height: auto;
+  padding: 8px 12px;
+}
+
+#greeting-custom[hidden],
+#greeting-remove-image[hidden] {
+  display: none;
 }

@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('sunrise', {
   launchFile: (filePath) => ipcRenderer.invoke('launch:file', filePath),
 
   nasList: (path) => ipcRenderer.invoke('nas:list', path),
+  nasUpload: (path) => ipcRenderer.invoke('nas:upload', path),
   nasDownload: (path, name, size) => ipcRenderer.invoke('nas:download', { path, name, size }),
   nasTest: () => ipcRenderer.invoke('nas:test'),
   nasStatus: (refresh) => ipcRenderer.invoke('nas:status', Boolean(refresh)),

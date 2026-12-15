@@ -55,16 +55,14 @@ export function relativeTime(ms) {
   return `${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-const TEACHER_LABEL = '丁老师';
-
 export function greetingForHour(hour) {
-  if (hour < 5) return `夜深了，${TEACHER_LABEL}`;
-  if (hour < 9) return `早上好，${TEACHER_LABEL}`;
-  if (hour < 12) return `上午好，${TEACHER_LABEL}`;
-  if (hour < 14) return `中午好，${TEACHER_LABEL}`;
-  if (hour < 18) return `下午好，${TEACHER_LABEL}`;
-  if (hour < 23) return `晚上好，${TEACHER_LABEL}`;
-  return `夜深了，${TEACHER_LABEL}`;
+  if (hour < 5) return '夜深了';
+  if (hour < 9) return '早上好';
+  if (hour < 12) return '上午好';
+  if (hour < 14) return '中午好';
+  if (hour < 18) return '下午好';
+  if (hour < 23) return '晚上好';
+  return '夜深了';
 }
 
 export function debounce(fn, wait = 200) {

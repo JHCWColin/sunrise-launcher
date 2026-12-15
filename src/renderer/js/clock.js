@@ -1,27 +1,28 @@
-import { $, greetingForHour } from './ui.js';
+import { greetingForHour } from './ui.js';
+import { lunarTextOf } from './lunar.js';
 
 let config = { clock24h: true, showSeconds: false };
 let timer = null;
 let interval = null;
-let lunarFailed = false;
 
 function pad(value) {
   return String(value).padStart(2, '0');
 }
 
-function formatLunar(date) {
-  if (lunarFailed) return '';
-  try {
-    const fmt = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', {
-      month: 'long',
-      day: 'numeric',
-    });
-    const text = fmt.format(date);
-    return text ? `农历${text}` : '';
-  } catch (_) {
-    lunarFailed = true;
-    return '';
-  }
+function updateGreeting(hour) {
+  const greeting = document.getElementById('greeting');
+  const text = document.getElementById('greeting-text');
+  const image = document.getElementById('greeting-image');
+  const prefix = config.greetingPrefix || greetingForHour(hour);
+  const title = config.greetingTitle ?? '丁老师';
+  const message = config.greetingMode === 'custom' ? config.greetingText : prefix + (title ? '，' + title : '');
+  if (text.textContent !== message) text.textContent = message;
+  const size = config.greetingSize ? config.greetingSize + 'px' : '';
+  greeting.style.setProperty('--greeting-size', size);
+  const source = config.greetingImage || '';
+  if (source && image.getAttribute('src') !== source) image.src = source;
+  if (!source && image.hasAttribute('src')) image.removeAttribute('src');
+  image.hidden = !source;
 }
 
 export function updateClock() {
@@ -30,8 +31,7 @@ export function updateClock() {
   const minute = now.getMinutes();
   const second = now.getSeconds();
 
-  const greeting = document.getElementById('greeting');
-  if (greeting) greeting.textContent = greetingForHour(hour);
+  updateGreeting(hour);
 
   let hourText;
   let ampm = '';
@@ -65,7 +65,10 @@ export function updateClock() {
   if (yearEl) yearEl.textContent = `${now.getFullYear()}年`;
 
   const lunarEl = document.getElementById('lunar-text');
-  if (lunarEl) lunarEl.textContent = formatLunar(now);
+  if (lunarEl) {
+    const lunar = lunarTextOf(now);
+    lunarEl.textContent = lunar ? '农历' + lunar : '';
+  }
 }
 
 function schedule() {
@@ -85,6 +88,6 @@ export function startClock(initialConfig) {
 }
 
 export function setClockConfig(next) {
-  config = { ...config, clock24h: next.clock24h !== false, showSeconds: Boolean(next.showSeconds) };
+  config = { ...config, ...next };
   updateClock();
 }

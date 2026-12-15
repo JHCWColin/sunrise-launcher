@@ -100,6 +100,16 @@ function cacheDom() {
   dom.aodTimeoutValue = $('#aod-timeout-value');
   dom.reduceMotion = $('#reduce-motion');
   dom.clock24h = $('#clock-24h');
+  dom.greetingMode = $('#greeting-mode');
+  dom.greetingParts = $('#greeting-parts');
+  dom.greetingCustom = $('#greeting-custom');
+  dom.greetingPrefix = $('#greeting-prefix');
+  dom.greetingTitle = $('#greeting-title');
+  dom.greetingText = $('#greeting-custom-text');
+  dom.greetingSize = $('#greeting-size');
+  dom.greetingImage = $('#greeting-choose-image');
+  dom.greetingRemove = $('#greeting-remove-image');
+  dom.greetingSave = $('#greeting-save');
   dom.clockSeconds = $('#clock-seconds');
   dom.nasHost = $('#nas-host');
   dom.nasPort = $('#nas-port');
@@ -246,6 +256,65 @@ function syncNasStatus(status = state.nasStatus) {
   if (span) span.textContent = status.message || '打开课件库时会自动连接';
 }
 
+let removeGreetingImage = false;
+
+function syncGreetingMode() {
+  const custom = dom.greetingMode.value === 'custom';
+  dom.greetingParts.hidden = custom;
+  dom.greetingCustom.hidden = !custom;
+}
+
+function syncGreeting(config) {
+  dom.greetingMode.value = config.greetingMode;
+  dom.greetingPrefix.value = config.greetingPrefix;
+  dom.greetingTitle.value = config.greetingTitle;
+  dom.greetingText.value = config.greetingText;
+  dom.greetingSize.value = config.greetingSize || '';
+  dom.greetingImage.value = '';
+  dom.greetingRemove.hidden = !config.greetingImage;
+  removeGreetingImage = false;
+  syncGreetingMode();
+}
+
+async function saveGreeting() {
+  if (!dom.greetingSize.reportValidity()) return;
+  const patch = {
+    greetingMode: dom.greetingMode.value,
+    greetingPrefix: dom.greetingPrefix.value,
+    greetingTitle: dom.greetingTitle.value,
+    greetingText: dom.greetingText.value,
+    greetingSize: Number(dom.greetingSize.value),
+  };
+  const file = dom.greetingImage.files[0];
+  dom.greetingSave.disabled = true;
+  try {
+    if (file) {
+      if (!['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+        toast({ type: 'error', message: '请选择 5 MB 以内的 PNG、JPEG、GIF 或 WebP 图片。' });
+        return;
+      }
+      patch.greetingImage = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+    } else if (removeGreetingImage) {
+      patch.greetingImage = '';
+    }
+    const config = await savePatch(patch);
+    if (config) {
+      setClockConfig(config);
+      syncGreeting(config);
+      toast({ type: 'success', message: '问候语已保存' });
+    }
+  } catch (err) {
+    toast({ type: 'error', message: '无法读取表情包：' + err.message });
+  } finally {
+    dom.greetingSave.disabled = false;
+  }
+}
+
 function syncAll() {
   if (!state.config) return;
   syncing = true;
@@ -283,6 +352,7 @@ function syncAll() {
   const version = state.app ? state.app.version : '1.5.0';
   if (dom.aboutVersion) dom.aboutVersion.textContent = `v${version}`;
   if (dom.versionFoot) dom.versionFoot.textContent = version;
+  syncGreeting(config);
   syncNasStatus();
   syncing = false;
 }
@@ -516,6 +586,17 @@ function bind() {
       await savePatch({ reduceMotion: value });
     });
   }
+
+  dom.greetingMode.addEventListener('change', syncGreetingMode);
+  dom.greetingImage.addEventListener('change', () => {
+    dom.greetingRemove.hidden = !dom.greetingImage.files.length && (!state.config.greetingImage || removeGreetingImage);
+  });
+  dom.greetingRemove.addEventListener('click', () => {
+    dom.greetingImage.value = '';
+    removeGreetingImage = true;
+    dom.greetingRemove.hidden = true;
+  });
+  dom.greetingSave.addEventListener('click', saveGreeting);
 
   if (dom.clock24h) {
     dom.clock24h.addEventListener('change', async () => {

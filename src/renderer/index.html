@@ -83,7 +83,7 @@
         <span class="brand-name">SUNRISE LAUNCHER</span>
       </div>
       <div class="clock-block">
-        <p class="greeting" id="greeting">早上好，丁老师</p>
+        <p class="greeting" id="greeting" tabindex="0"><span id="greeting-text">早上好，丁老师</span><img id="greeting-image" alt="问候表情" hidden></p>
         <div class="clock" id="clock">
           <span id="clock-main">07:28</span><span class="clock-sub" id="clock-sub">:23</span><span class="clock-ampm" id="clock-ampm"></span>
         </div>
@@ -163,6 +163,7 @@
             <nav id="breadcrumb" class="breadcrumb" aria-label="当前路径"></nav>
           </div>
           <div class="toolbar-right">
+            <button id="files-upload" class="ghost-btn small" type="button" disabled>上传文件</button>
             <label class="search-box">
               <span class="search-icon" id="search-icon" aria-hidden="true"></span>
               <input id="files-search" type="search" placeholder="搜索当前文件夹" autocomplete="off" spellcheck="false">
@@ -412,6 +413,35 @@
           <div class="setting-label"><b>显示秒数</b><span>让时间更有节奏感</span></div>
           <label class="switch"><input type="checkbox" id="clock-seconds"><i></i></label>
         </div>
+      </section>
+
+      <section class="settings-section">
+        <h3>问候语</h3>
+        <label class="field">
+          <span>问候方式</span>
+          <select id="greeting-mode">
+            <option value="parts">分别设置问候和称呼</option>
+            <option value="custom">整句自定义</option>
+          </select>
+        </label>
+        <div id="greeting-parts">
+          <label class="field"><span>问候前半句</span><textarea id="greeting-prefix" rows="2" placeholder="留空时按时间显示，例如早上好"></textarea></label>
+          <label class="field"><span>称呼</span><textarea id="greeting-title" rows="2" placeholder="例如王主任、李老师"></textarea></label>
+        </div>
+        <label class="field" id="greeting-custom" hidden>
+          <span>自定义整句</span>
+          <textarea id="greeting-custom-text" rows="3" placeholder="支持换行和 Emoji，例如老师们早上好！☀️"></textarea>
+        </label>
+        <label class="field">
+          <span>祝福文字字号（像素）</span>
+          <input id="greeting-size" type="number" min="12" max="72" step="1" placeholder="留空时自动调整">
+        </label>
+        <label class="field">
+          <span>表情包图片（PNG、JPEG、GIF、WebP，最大 5 MB）</span>
+          <input id="greeting-choose-image" type="file" accept="image/png,image/jpeg,image/gif,image/webp">
+        </label>
+        <button class="ghost-btn small" id="greeting-remove-image" type="button" hidden>移除表情包</button>
+        <button class="primary-btn" id="greeting-save" type="button">保存问候语</button>
       </section>
 
       <section class="settings-section">

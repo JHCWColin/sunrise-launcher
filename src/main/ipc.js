@@ -23,6 +23,7 @@ const CONFIG_KEYS = new Set([
   'reduceMotion', 'skipIntro', 'introStyle', 'introSound', 'clock24h', 'showSeconds', 'downloadsDir', 'autoOpen', 'autoOpenTypes',
   'videoPlayer', 'wpsPath', 'autoStart', 'preventSleep', 'showRecent',
   'aodEnabled', 'aodTimeoutSec',
+  'greetingMode', 'greetingPrefix', 'greetingTitle', 'greetingText', 'greetingSize', 'greetingImage',
 ]);
 
 const BACKGROUND_EXTS = ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif'];
@@ -248,6 +249,39 @@ function registerIpc(ctx) {
         ctx.setNasStatus({ connected: false, state: 'offline', message: err.message, code: err.code });
       }
       return { ok: false, message: err.message || '读取目录失败', code: err.code || 'LIST_FAILED' };
+    }
+  });
+
+  let uploadInProgress = false;
+  ipcMain.handle('nas:upload', async (event, rawPath) => {
+    const target = validateNasPath(rawPath);
+    if (!target || !target.slice(1).split('/').every((part) => part && !['.', '..'].includes(part) && !/[\\\r\n]/.test(part))) {
+      return { ok: false, message: '请选择要上传到的课件文件夹。' };
+    }
+    if (uploadInProgress) return { ok: false, message: '请等待当前上传完成。' };
+    uploadInProgress = true;
+    try {
+      const selection = await dialog.showOpenDialog(ctx.getWindow(), {
+        title: '选择要上传到 ' + target + ' 的文件',
+        properties: ['openFile', 'multiSelections'],
+        buttonLabel: '上传',
+      });
+      if (selection.canceled || !selection.filePaths.length) return { canceled: true };
+      let uploaded = 0;
+      const failed = [];
+      for (const filePath of selection.filePaths) {
+        try {
+          await nas.upload(target, filePath);
+          uploaded += 1;
+        } catch (err) {
+          failed.push({ name: path.basename(filePath), message: err.message });
+        }
+      }
+      return { ok: failed.length === 0, uploaded, failed };
+    } catch (err) {
+      return { ok: false, message: err.message };
+    } finally {
+      uploadInProgress = false;
     }
   });
 

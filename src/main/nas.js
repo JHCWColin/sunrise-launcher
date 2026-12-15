@@ -4,7 +4,9 @@ const fs = require('fs');
 const http = require('http');
 const https = require('https');
 const path = require('path');
-const { URL, URLSearchParams } = require('url');
+const { URL } = require('url');
+const { randomUUID } = require('crypto');
+const { Readable } = require('stream');
 const { NAS_USER, NAS_PASS, SHARE_NAMES } = require('./constants');
 const log = require('./logger');
 
@@ -20,6 +22,11 @@ const FRIENDLY_ERRORS = {
   108: '登录会话已失效，请重试。',
   119: '会话无效或没有权限，请重试。',
   900: 'NAS 文件不存在或路径无效。',
+  1800: '上传的数据大小与文件大小不一致。',
+  1801: 'NAS 等待上传数据超时。',
+  1802: '上传请求缺少文件名。',
+  1804: '文件过大，目标 NAS 文件系统无法保存。',
+  1805: '目标文件夹中已存在同名文件。',
 };
 
 class NasError extends Error {
@@ -171,12 +178,12 @@ class NasClient {
     };
   }
 
-  requestJson(params, method = 'GET', body = null) {
+  requestJson(params, method = 'GET', body = null, headers) {
     const c = this.config();
-    const options = this.requestOptions(method, params, body ? {
+    const options = this.requestOptions(method, params, headers || (body ? {
       'Content-Type': 'application/x-www-form-urlencoded',
       'Content-Length': Buffer.byteLength(body),
-    } : {});
+    } : {}));
     const transport = c.https ? https : http;
 
     return new Promise((resolve, reject) => {
@@ -192,6 +199,7 @@ class NasClient {
           }
           chunks.push(chunk);
         });
+        res.on('error', reject);
         res.on('end', () => {
           const text = Buffer.concat(chunks).toString('utf8');
           let data = null;
@@ -199,7 +207,7 @@ class NasClient {
             data = JSON.parse(text);
           } catch (_) {
             reject(new NasError(
-              res.statusCode === 502
+              res.statusCode === 502 && !(body instanceof Readable)
                 ? 'NAS 下载服务暂时不可用（502），将尝试共享盘通道。'
                 : `NAS 返回了无法解析的响应（HTTP ${res.statusCode}）。`,
               res.statusCode === 502 ? 'DOWNLOAD_502' : 'BAD_RESPONSE',
@@ -225,8 +233,13 @@ class NasClient {
           reject(new NasError(`无法连接课件服务器（${err.code || err.message}）。`, 'NETWORK', err.message));
         }
       });
-      if (body) req.write(body);
-      req.end();
+      if (body instanceof Readable) {
+        req.once('close', () => body.destroy());
+        body.once('error', (err) => req.destroy(new NasError(err.message, 'READ_FAILED')));
+        body.pipe(req);
+      } else {
+        req.end(body || undefined);
+      }
     });
   }
 
@@ -280,6 +293,55 @@ class NasClient {
         return this.call(params, true);
       }
       throw err;
+    }
+  }
+
+  async upload(folder, filePath) {
+    await this.login();
+    const name = path.basename(filePath);
+    const stat = await fs.promises.stat(filePath);
+    if (!stat.isFile() || /[\r\n"]/.test(name)) {
+      throw new NasError('请选择有效的文件。', 'BAD_FILE');
+    }
+    const boundary = 'Sunrise-' + randomUUID();
+    const fields = {
+      api: 'SYNO.FileStation.Upload', version: '2', method: 'upload',
+      path: folder, create_parents: 'false',
+    };
+    const parts = Object.entries(fields).map(([key, value]) =>
+      '--' + boundary + '\r\nContent-Disposition: form-data; name="' + key + '"\r\n\r\n' + value + '\r\n');
+    parts.push('--' + boundary + '\r\nContent-Disposition: form-data; name="file"; filename="' + name
+      + '"\r\nContent-Type: application/octet-stream\r\n\r\n');
+    const start = Buffer.from(parts.join(''));
+    const end = Buffer.from('\r\n--' + boundary + '--\r\n');
+    const headers = {
+      'Content-Type': 'multipart/form-data; boundary=' + boundary,
+      'Content-Length': start.length + stat.size + end.length,
+    };
+    const uploadBody = () => Readable.from((async function* () {
+      yield start;
+      if (stat.size) {
+        let remaining = stat.size;
+        for await (const chunk of fs.createReadStream(filePath, { end: stat.size - 1 })) {
+          remaining -= chunk.length;
+          yield chunk;
+        }
+        if (remaining) throw new Error('文件在上传期间发生变化。');
+      }
+      yield end;
+    })());
+    const sendUpload = async () => {
+      const data = await this.requestJson({}, 'POST', uploadBody(), headers);
+      if (data?.success !== true) throw new NasError('NAS 未确认文件上传成功。', 'BAD_RESPONSE');
+    };
+    const session = this.session;
+    try {
+      await sendUpload();
+    } catch (err) {
+      if (![106, 107, 108, 119].includes(err.code)) throw err;
+      if (this.session === session) this.session = null;
+      await this.login();
+      await sendUpload();
     }
   }
 

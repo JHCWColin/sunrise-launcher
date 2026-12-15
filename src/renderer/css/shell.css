@@ -70,15 +70,26 @@
 }
 
 .greeting {
-  display: flex;
-  align-items: center;
-  font-size: clamp(22px, 1.85vw, 34px);
+  max-width: 100%;
+  max-height: 30vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+  font-size: var(--greeting-size, clamp(22px, 1.85vw, 34px));
   font-weight: 500;
   color: var(--text-2-strong);
   letter-spacing: 0.14em;
   opacity: 0;
   transform: translateY(10px);
   animation: homeRise 1s cubic-bezier(0.22, 1, 0.36, 1) 0.22s forwards;
+}
+
+.greeting img {
+  max-width: min(100%, 5em);
+  max-height: 3em;
+  vertical-align: middle;
+  margin-inline-start: 0.3em;
 }
 
 .clock {

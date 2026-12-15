@@ -364,6 +364,16 @@ body.files-open .ambient {
 }
 .toolbar-right {
   flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#files-upload {
+  white-space: nowrap;
+}
+#files-upload:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .breadcrumb {
@@ -762,6 +772,14 @@ body.files-open .ambient {
   }
   .search-box {
     width: 190px;
+  }
+}
+@media (max-width: 660px) {
+  .files-toolbar {
+    flex-wrap: wrap;
+  }
+  .toolbar-left {
+    flex-basis: 100%;
   }
 }
 @media (max-height: 780px) {

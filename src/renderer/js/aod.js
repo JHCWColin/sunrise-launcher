@@ -1,4 +1,5 @@
 import api from './api.js';
+import { lunarTextOf } from './lunar.js';
 
 /**
  * v1.9.5 iPhone 风格自动熄屏常显（AOD）渲染层。
@@ -17,70 +18,28 @@ import api from './api.js';
  *   跨春节边界自动按农历年取干支，闰月同样正确。
  */
 
-const LUNAR_DAYS = (() => {
-  const digits = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
-  const table = [''];
-  for (let d = 1; d <= 10; d += 1) table.push(`初${digits[d]}`);
-  for (let d = 11; d <= 19; d += 1) table.push(`十${digits[d - 10]}`);
-  table.push('二十');
-  for (let d = 21; d <= 29; d += 1) table.push(`廿${digits[d - 20]}`);
-  table.push('三十');
-  return table;
-})();
-
 const WEEKDAY_TEXT = ['日', '一', '二', '三', '四', '五', '六'];
 
 let active = false;
 let timer = null;
 let clock24h = true;
-let lunarFailed = false;
 
 function pad(value) {
   return String(value).padStart(2, '0');
 }
 
-let lunarFmt = null;
-let yearFmt = null;
-
-function ensureLunarFormatters() {
-  if (lunarFmt) return;
-  lunarFmt = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { month: 'long', day: 'numeric' });
-  yearFmt = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { year: 'numeric' });
-}
+let yearFmt;
 
 // 干支年（如「丙午」）。ICU 会把农历年份格式化成「2026丙午年」，
 // formatToParts 里拆出 relatedYear（公历年）与 yearName（干支名）。
 function ganzhiYearOf(date) {
-  ensureLunarFormatters();
+  yearFmt ??= new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { year: 'numeric' });
   const parts = yearFmt.formatToParts(date);
   const yearName = parts.find((p) => p.type === 'yearName');
   if (yearName && yearName.value) return yearName.value;
   const text = yearFmt.format(date);
   const match = text.match(/([\u4e00-\u9fff]{2})\s*年/);
   return match ? match[1] : '';
-}
-
-// 汉字农历日期，如「十月」+「初四」。农历月 Intl 直接给出汉字（正月 / 腊月 / 闰X月），
-// 日是阿拉伯数字，这里转成 初X / 十X / 廿X / 三十 的传统写法。
-function lunarTextOf(date) {
-  if (lunarFailed) return '';
-  try {
-    ensureLunarFormatters();
-    const parts = lunarFmt.formatToParts(date);
-    let month = '';
-    let day = 0;
-    for (const part of parts) {
-      if (part.type === 'month') month = part.value;
-      if (part.type === 'day') day = Number(part.value) || 0;
-    }
-    if (!month || !day || !LUNAR_DAYS[day]) return '';
-    // ICU 的农历月自带「月」字（如「十月」「腊月」「闰六月」），没有时再补上。
-    const monthText = /月$/.test(month) ? month : `${month}月`;
-    return `${monthText}${LUNAR_DAYS[day]}日`;
-  } catch (_) {
-    lunarFailed = true;
-    return '';
-  }
 }
 
 function render() {
@@ -94,7 +53,7 @@ function render() {
   const line2 = document.getElementById('aod-date-line2');
   if (line2) {
     const lunar = lunarTextOf(now);
-    const ganzhi = lunarFailed ? '' : ganzhiYearOf(now);
+    const ganzhi = lunar ? ganzhiYearOf(now) : '';
     line2.textContent = lunar && ganzhi ? `${ganzhi}年${lunar}` : lunar || `${now.getFullYear()}年`;
     line2.classList.toggle('is-hidden', !lunar);
   }

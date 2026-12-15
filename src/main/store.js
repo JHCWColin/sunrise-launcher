@@ -35,6 +35,12 @@ function defaultConfig() {
     introSound: true,
     clock24h: true,
     showSeconds: false,
+    greetingMode: 'parts',
+    greetingPrefix: '',
+    greetingTitle: '丁老师',
+    greetingText: '',
+    greetingSize: 0,
+    greetingImage: '',
     nas: {
       host: NAS_DEFAULTS.host,
       port: NAS_DEFAULTS.port,
@@ -161,6 +167,16 @@ function normalize(raw) {
   merged.introSound = merged.introSound !== false;
   merged.clock24h = Boolean(merged.clock24h);
   merged.showSeconds = Boolean(merged.showSeconds);
+  merged.greetingMode = merged.greetingMode === 'custom' ? 'custom' : 'parts';
+  for (const key of ['greetingPrefix', 'greetingTitle', 'greetingText']) {
+    if (typeof merged[key] !== 'string') merged[key] = base[key];
+  }
+  merged.greetingSize = merged.greetingSize ? Math.round(clampNumber(merged.greetingSize, 12, 72, 0)) : 0;
+  if (typeof merged.greetingImage !== 'string'
+    || merged.greetingImage.length > 7 * 1024 * 1024
+    || !/^data:image\/(?:png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+=*$/.test(merged.greetingImage)) {
+    merged.greetingImage = '';
+  }
   merged.autoOpen = Boolean(merged.autoOpen);
   merged.autoStart = Boolean(merged.autoStart);
   merged.preventSleep = merged.preventSleep !== false;
